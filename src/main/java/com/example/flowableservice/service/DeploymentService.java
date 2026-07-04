@@ -16,9 +16,11 @@ import org.springframework.web.multipart.MultipartFile;
 public class DeploymentService {
 
     private final RepositoryService repositoryService;
+    private final DeploymentValidator deploymentValidator;
 
-    public DeploymentService(RepositoryService repositoryService) {
+    public DeploymentService(RepositoryService repositoryService, DeploymentValidator deploymentValidator) {
         this.repositoryService = repositoryService;
+        this.deploymentValidator = deploymentValidator;
     }
 
     public DeploymentResponse deploy(MultipartFile file, String processDefinitionKey, String metadata) {
@@ -29,6 +31,7 @@ public class DeploymentService {
             throw new WorkflowValidationException("processDefinitionKey is required.");
         }
         try {
+            deploymentValidator.validate(file.getInputStream(), processDefinitionKey);
             Deployment deployment = repositoryService.createDeployment()
                     .name(processDefinitionKey)
                     .addInputStream(file.getOriginalFilename() == null ? processDefinitionKey + ".bpmn20.xml" : file.getOriginalFilename(),
