@@ -41,16 +41,28 @@ public class TaskController {
 
     @PostMapping("/{id}/claim")
     public void claim(@PathVariable String id, Authentication authentication) {
-        taskApiService.claim(id, authorizationService.currentUser(authentication));
+        taskApiService.claim(
+                id,
+                authorizationService.currentUser(authentication),
+                authorizationService.currentGroups(authentication),
+                authorizationService.isAdmin(authentication));
     }
 
     @PostMapping("/{id}/unclaim")
-    public void unclaim(@PathVariable String id) {
-        taskApiService.unclaim(id);
+    public void unclaim(@PathVariable String id, Authentication authentication) {
+        taskApiService.unclaim(
+                id,
+                authorizationService.currentUser(authentication),
+                authorizationService.isAdmin(authentication));
     }
 
     @PostMapping("/{id}/complete")
-    public CompleteTaskResponse complete(@PathVariable String id, @Valid @RequestBody CompleteTaskRequest request) {
-        return taskApiService.complete(id, request);
+    public CompleteTaskResponse complete(@PathVariable String id, @Valid @RequestBody CompleteTaskRequest request,
+                                         Authentication authentication) {
+        return taskApiService.complete(
+                id,
+                request,
+                authorizationService.currentUser(authentication),
+                authorizationService.isAdmin(authentication));
     }
 }

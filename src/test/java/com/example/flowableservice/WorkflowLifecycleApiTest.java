@@ -14,7 +14,6 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -54,13 +53,12 @@ class WorkflowLifecycleApiTest {
 
         String tasksResponse = mockMvc.perform(get("/api/v1/workflow/tasks").with(jwtUser()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data", hasSize(1)))
-                .andExpect(jsonPath("$.data[0].processInstanceId", is(processInstanceId)))
+                .andExpect(jsonPath("$.data[?(@.processInstanceId == '" + processInstanceId + "')].processInstanceId").exists())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
 
-        String taskId = JsonPath.read(tasksResponse, "$.data[0].id");
+        String taskId = readFirstString(tasksResponse, "$.data[?(@.processInstanceId == '" + processInstanceId + "')].id");
 
         mockMvc.perform(post("/api/v1/workflow/tasks/{id}/claim", taskId).with(jwtUser()))
                 .andExpect(status().isOk());
@@ -72,6 +70,35 @@ class WorkflowLifecycleApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.taskId", is(taskId)))
                 .andExpect(jsonPath("$.data.status", is("COMPLETED")));
+    }
+
+    @Test
+    void userOutsideCandidateGroupCannotClaimTask() throws Exception {
+        deployOrderApproval();
+
+        String startResponse = mockMvc.perform(post("/api/v1/workflow/instances")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(Map.of(
+                                "processDefinitionKey", "OrderApproval",
+                                "businessKey", "ORD-0099",
+                                "variables", Map.of("amount", 100))))
+                        .with(jwtUser()))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String processInstanceId = JsonPath.read(startResponse, "$.data.id");
+
+        String tasksResponse = mockMvc.perform(get("/api/v1/workflow/tasks").with(jwtUser()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String taskId = readFirstString(tasksResponse, "$.data[?(@.processInstanceId == '" + processInstanceId + "')].id");
+
+        mockMvc.perform(post("/api/v1/workflow/tasks/{id}/claim", taskId).with(jwtOutsider()))
+                .andExpect(status().isForbidden());
     }
 
     private void deployOrderApproval() throws Exception {
@@ -99,5 +126,16 @@ class WorkflowLifecycleApiTest {
         return jwt()
                 .jwt(token -> token.subject("A5201835").claim("groups", List.of("FLOWABLE_USER")))
                 .authorities(new SimpleGrantedAuthority("FLOWABLE_USER"));
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor jwtOutsider() {
+        return jwt()
+                .jwt(token -> token.subject("B0000001").claim("groups", List.of("OTHER_GROUP")))
+                .authorities(new SimpleGrantedAuthority("OTHER_GROUP"));
+    }
+
+    private static String readFirstString(String json, String path) {
+        List<String> values = JsonPath.read(json, path);
+        return values.getFirst();
     }
 }
