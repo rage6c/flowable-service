@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: flowable-workflow-service
+  datasource:
+    url: jdbc:h2:mem:flowable;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+flowable:
+  database-schema-update: true
+  async-executor-activate: true
+  workflow:
+    admin-group: FLOWABLE_ADMIN
+    service-audience: flowable-workflow-service
+    allowed-process-definitions:
+      OrderApproval:
+        - FLOWABLE_USER
+      ExpenseReport:
+        - FLOWABLE_USER
+    service-task:
+      allowlist:
+        - api.example.com
+        - internal-gateway:8080
+    dead-letter:
+      auto-suspend: true
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    enabled: true

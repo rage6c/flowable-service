@@ -1,0 +1,7 @@
+spring:
+  datasource:
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+
+flowable:
+  database-schema-update: true
+  async-executor-activate: true
